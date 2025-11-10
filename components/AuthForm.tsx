@@ -13,7 +13,13 @@ function isValidRuc11(ruc: string) {
 
 export default function AuthForm() {
   const router = useRouter();
-  const [form, setForm] = useState({ nombre: "", ruc: "", email: "", password: "" });
+  const [form, setForm] = useState({ 
+    nombre: "", 
+    apoderado: "",  // ← NUEVO CAMPO
+    ruc: "", 
+    email: "", 
+    password: "" 
+  });
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [resent, setResent] = useState<string | null>(null);
@@ -49,7 +55,8 @@ export default function AuthForm() {
     setResent(null);
 
     // validaciones rápidas en cliente
-    if (form.nombre.trim().length < 2) return setMessage("El nombre es muy corto.");
+    if (form.nombre.trim().length < 2) return setMessage("La razón social es muy corta.");
+    if (form.apoderado.trim().length < 2) return setMessage("El nombre del apoderado es muy corto.");
     if (!isValidEmail(form.email)) return setMessage("Email inválido.");
     if (form.password.length < 8) return setMessage("La contraseña debe tener al menos 8 caracteres.");
     if (!isValidRuc11(form.ruc)) return setMessage("RUC inválido: deben ser 11 dígitos.");
@@ -64,20 +71,14 @@ export default function AuthForm() {
       const data = await res.json();
 
       if (!res.ok) {
-        // si el backend está configurado para reenviar cuando ya existe sin verificar
-        // puede venir un 200; si viene error, lo mostramos:
         setMessage(data.error || "Error al registrar usuario");
         return;
       }
 
-      // ✅ nuevo flujo: SIN auto-login. Pedimos verificación por email.
       setMessage(
         data.message ||
           "¡Listo! Te enviamos un correo para confirmar tu cuenta. Revisá tu inbox y spam."
       );
-
-      // opcional: redirigir a una página que explica el paso siguiente
-      // router.push("/auth/verify?status=sent");
     } catch (err) {
       setMessage("Error inesperado al registrar.");
     } finally {
@@ -147,14 +148,31 @@ export default function AuthForm() {
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "#00152F" }}>
-                Nombre
+                Razón Social
               </label>
               <input
                 name="nombre"
                 type="text"
                 value={form.nombre}
                 onChange={handleChange}
-                placeholder="Tu nombre completo"
+                placeholder="Ejemplo S.R.L"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-sm sm:text-base"
+                style={{ backgroundColor: "white", color: "#00152F" }}
+                required
+              />
+            </div>
+
+            {/* ← NUEVO CAMPO APODERADO */}
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: "#00152F" }}>
+                Apoderado
+              </label>
+              <input
+                name="apoderado"
+                type="text"
+                value={form.apoderado}
+                onChange={handleChange}
+                placeholder="Nombre completo del apoderado"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-sm sm:text-base"
                 style={{ backgroundColor: "white", color: "#00152F" }}
                 required

@@ -75,8 +75,8 @@ export default function TopNavbarClient({
             </button>
 
             <Link href="/dashboard/home" className="text-xl md:text-3xl font-bold">
-              <span className="text-white">Cotiza</span>
-              <span className="text-[#FFBD00]">Min</span>
+              <span className="text-white text-4xl">Cotiza</span>
+              <span className="text-[#FFBD00] text-4xl">Min</span>
             </Link>
 
             {/* Links solo desktop (lg+) */}

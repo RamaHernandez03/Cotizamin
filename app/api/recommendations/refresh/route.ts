@@ -75,7 +75,6 @@ export async function POST(req: NextRequest) {
 
   const normalized = normalizeN8N(await n8nRes.json());
 
-  // 💾 Persistir en transacción
   const created = await prisma.$transaction(async (tx) => {
     const batch = await tx.recommendationBatch.create({
       data: {
@@ -101,9 +100,30 @@ export async function POST(req: NextRequest) {
     return batch;
   });
 
-  // 🔄 Invalidaciones
+  // 🔥 Invalidaciones
   revalidateTag(`proveedor:${cliente_id}:home`);
   revalidatePath("/dashboard/home");
 
-  return NextResponse.json({ ok: true, refreshedBatchId: created.id });
+  // 🔥 NUEVO: Limpiar cache en memoria de /latest (crítico para el modal)
+  try {
+    const origin = new URL(req.url).origin;
+    const invalidateRes = await fetch(`${origin}/api/recommendations/invalidate-cache`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cliente_id }),
+    });
+    
+    if (invalidateRes.ok) {
+      console.log(`[refresh] Cache invalidated successfully for ${cliente_id}`);
+    }
+  } catch (err) {
+    console.warn('[refresh] Failed to invalidate memory cache:', err);
+  }
+
+  return NextResponse.json({ 
+    ok: true, 
+    refreshedBatchId: created.id,
+    total: normalized.total 
+  });
 }
+

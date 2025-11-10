@@ -11,6 +11,7 @@ datasource db {
 model Cliente {
   id_cliente       String                    @id @default(cuid())
   nombre           String
+  apoderado        String?                   // ← NUEVO CAMPO
   ruc              String?                   @unique
   email            String                    @unique
   password         String?

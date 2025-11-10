@@ -3,16 +3,16 @@ import { hash } from "bcryptjs";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import crypto from "crypto";
-import { isValidEmail, isValidRucSimple /* , isValidCuit */ } from "@/lib/validators";
+import { isValidEmail, isValidRucSimple } from "@/lib/validators";
 import { sendVerificationEmail } from "@/lib/mailer";
 
 export async function POST(req: Request) {
   try {
-    const { nombre, ruc, email, password } = await req.json();
+    const { nombre, apoderado, ruc, email, password } = await req.json();
 
     // Campos requeridos
-    if (!email || !password || !nombre || !ruc) {
-      return NextResponse.json({ error: "Faltan campos" }, { status: 400 });
+    if (!email || !password || !nombre || !ruc || !apoderado) {
+      return NextResponse.json({ error: "Faltan campos obligatorios" }, { status: 400 });
     }
 
     // Validaciones
@@ -22,10 +22,12 @@ export async function POST(req: Request) {
     if (password.length < 8) {
       return NextResponse.json({ error: "La contraseña debe tener al menos 8 caracteres" }, { status: 400 });
     }
+    if (apoderado.trim().length < 2) {
+      return NextResponse.json({ error: "El nombre del apoderado es muy corto" }, { status: 400 });
+    }
 
-    // RUC: simple 11 dígitos (cambiá si querés CUIT)
+    // RUC: simple 11 dígitos
     if (!isValidRucSimple(ruc, 11)) {
-      // if (!isValidCuit(ruc)) { ... } // ← alternativo Argentina
       return NextResponse.json({ error: "RUC inválido (11 dígitos)" }, { status: 400 });
     }
 
@@ -43,15 +45,16 @@ export async function POST(req: Request) {
       data: {
         id_cliente: crypto.randomUUID(),
         nombre,
+        apoderado,  // ← NUEVO CAMPO
         ruc,
         email,
         password: hashedPassword,
         fecha_registro: new Date(),
-        ruc_locked: true,        // tu lógica
-        email_verificado: null,  // aún no verificado
+        ruc_locked: true,
+        email_verificado: null,
     }});
 
-    // Crear token de verificación usando el modelo de NextAuth
+    // Crear token de verificación
     const token = crypto.randomBytes(32).toString("hex");
     const expires = new Date(Date.now() + 1000 * 60 * 30); // 30 min
 

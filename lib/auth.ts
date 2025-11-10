@@ -129,27 +129,31 @@ async signIn({ user, account }) {
       if (trigger === "update" || user || token.email) {
         const email = token.email as string | undefined;
         if (email) {
-          const cliente = await prisma.cliente.findUnique({
-            where: { email },
-            select: {
-              id_cliente: true,
-              nombre: true,
-              ruc: true,
-              telefono: true,
-              ruc_locked: true,
-              email_verificado: true,
-            },
-          });
-          if (cliente) {
-            token.id = cliente.id_cliente;
-            token.nombre = cliente.nombre;
-            token.ruc = cliente.ruc ?? null;
-            token.telefono = cliente.telefono ?? null;
-            token.ruc_locked = cliente.ruc_locked;
-            token.email_verificado = cliente.email_verificado
-              ? cliente.email_verificado.toISOString()
-              : null;
-          }
+          // callbacks.jwt
+const cliente = await prisma.cliente.findUnique({
+  where: { email },
+  select: {
+    id_cliente: true,
+    nombre: true,
+    apoderado: true,          // ← AÑADIR
+    ruc: true,
+    telefono: true,
+    ruc_locked: true,
+    email_verificado: true,
+  },
+});
+if (cliente) {
+  token.id = cliente.id_cliente;
+  token.nombre = cliente.nombre;
+  token.apoderado = cliente.apoderado ?? null; // ← ya funciona
+  token.ruc = cliente.ruc ?? null;
+  token.telefono = cliente.telefono ?? null;
+  token.ruc_locked = cliente.ruc_locked;
+  token.email_verificado = cliente.email_verificado
+    ? cliente.email_verificado.toISOString()
+    : null;
+}
+
         }
       }
 
@@ -159,17 +163,19 @@ async signIn({ user, account }) {
     /**
      * Session: exponer campos de Cliente en session.user
      */
-    async session({ session, token }: { session: Session; token: JWT }) {
-      if (session.user) {
-        (session.user as any).id = token.id as string;
-        (session.user as any).nombre = token.nombre as string;
-        (session.user as any).ruc = (token.ruc as string) ?? null;
-        (session.user as any).telefono = (token.telefono as string) ?? null;
-        (session.user as any).ruc_locked = Boolean(token.ruc_locked);
-        (session.user as any).email_verificado = (token.email_verificado as string | null) ?? null;
-      }
-      return session;
-    },
+    async session({ session, token }) {
+  if (session.user) {
+    const u = session.user as any;
+    u.id = (token.id as string) ?? null;
+    u.nombre = (token.nombre as string) ?? null;
+    u.apoderado = (token.apoderado as string | null) ?? null; // ← FIX
+    u.ruc = (token.ruc as string | null) ?? null;
+    u.telefono = (token.telefono as string | null) ?? null;
+    u.ruc_locked = Boolean(token.ruc_locked);
+    u.email_verificado = (token.email_verificado as string | null) ?? null;
+  }
+  return session;
+},
   },
 
   secret: process.env.NEXTAUTH_SECRET,
@@ -179,10 +185,11 @@ export type SessionCliente = {
   id: string;
   email: string | null;
   nombre: string | null;
+  apoderado: string | null;  // ← NUEVO
   ruc: string | null;
   telefono: string | null;
   ruc_locked: boolean;
-  email_verificado: string | null; // ISO string o null
+  email_verificado: string | null;
 };
 
 export async function getSessionUser(): Promise<SessionCliente> {
@@ -195,12 +202,13 @@ export async function getSessionUser(): Promise<SessionCliente> {
   }
 
   return {
-    id: u.id as string,
-    email: session?.user?.email ?? null,
-    nombre: u.nombre ?? null,
-    ruc: u.ruc ?? null,
-    telefono: u.telefono ?? null,
-    ruc_locked: Boolean(u.ruc_locked),
-    email_verificado: (u.email_verificado as string | null) ?? null,
-  };
+  id: u.id as string,
+  email: session?.user?.email ?? null,
+  nombre: u.nombre ?? null,
+  apoderado: u.apoderado ?? null, // ← añadir
+  ruc: u.ruc ?? null,
+  telefono: u.telefono ?? null,
+  ruc_locked: Boolean(u.ruc_locked),
+  email_verificado: (u.email_verificado as string | null) ?? null,
+};
 }
