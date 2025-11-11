@@ -83,6 +83,7 @@ export const authOptions: NextAuthOptions = {
     /**
      * Crear/actualizar Cliente cuando entra por Google.
      */
+// En lib/auth.ts dentro de `callbacks: { ... }`
 async signIn({ user, account }) {
   if (account?.provider === "google") {
     const email = user.email?.trim().toLowerCase();
@@ -92,26 +93,35 @@ async signIn({ user, account }) {
       const cliente = await tx.cliente.findUnique({ where: { email } });
 
       if (!cliente) {
+        // Alta por Google: NO usamos user.name para razón social
         await tx.cliente.create({
           data: {
-            nombre: user.name ?? "Usuario Google",
+            nombre: "Pendiente de razón social", // ← no pisamos con user.name
+            apoderado: user.name ?? null,        // ← guardamos el nombre de Google aquí
             email,
             ruc: null,
             ruc_locked: false,
-            email_verificado: new Date(), // ✅ verificado por Google
+            email_verificado: new Date(),
           },
         });
       } else {
         const updates: Record<string, any> = {};
-        if (user.name && user.name !== cliente.nombre) updates.nombre = user.name;
-        if (!cliente.email_verificado) updates.email_verificado = new Date(); // ✅ marca verificado
+
+        // ❌ No tocar la razón social (cliente.nombre) con el nombre de Google
+        // if (user.name && user.name !== cliente.nombre) updates.nombre = user.name;
+
+        // Completar apoderado si está vacío
+        if (!cliente.apoderado && user.name) updates.apoderado = user.name;
+
+        // Marcar verificado si faltaba
+        if (!cliente.email_verificado) updates.email_verificado = new Date();
 
         if (Object.keys(updates).length > 0) {
           await tx.cliente.update({ where: { email }, data: updates });
         }
       }
 
-      // (Opcional) limpiar tokens de verificación antiguos
+      // Limpia tokens de verificación viejos del mismo email
       await tx.verificationToken.deleteMany({ where: { identifier: email } }).catch(() => {});
     });
 
